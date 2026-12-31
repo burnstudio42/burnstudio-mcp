@@ -1,0 +1,14 @@
+{
+  "editParts": [], "hairTips": "#19181B", "socks": "#151419", "sockHeight": 0,
+  "name": "Argent",
+  "concept": "Black fabric hood under a raised silver filigree frame. A white jacket half on the viewer left and black on the right, with matching gloves and trousers.",
+  "skin": "#19181B", "eyeIris": "#151419", "hair": "#19181B",
+  "topPrimary": "#EEECE9", "topSecondary": "#28272B", "bottomPrimary": "#E6E4E3",
+  "bottomOther": "#242328", "boots": "#1E1C22", "accent": "#C6BDB9",
+  "splitTop": true, "splitBottom": true, "coveredHead": true, "headTrim": "frame",
+  "headArt": [".546545.","5..54..4","4..65..5","5..54..4","46566554",".5.54.4.","..4655..","...54..."],
+  "chestArt": ["..33.5..","..5.5...","...64...","...45...","........","........","...5....","........","........","...4....","........","........"],
+  "eyeType": "mask", "eyeY": 4, "blush": false, "mouth": "none", "hairStyle": "bald_shaved",
+  "hairBackLen": 2, "topStyle": "jacket_open", "sleeveStyle": "gloves", "neckStyle": "necklace",
+  "bottomStyle": "jeans", "footwear": "boots", "bootHeight": 2, "belt": false, "detail": "none"
+}

@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "burnstudio-texgen": {
+      "command": "node",
+      "args": [
+        "C:/Tools/burnstudio-mcp/src/server.js"
+      ]
+    }
+  }
+}

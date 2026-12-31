@@ -1,0 +1,7 @@
+node_modules/
+output/
+burnstudio.config.json
+schembuild.config.json
+bbenchgen.config.json
+scenecreator.config.json
+*.tmp

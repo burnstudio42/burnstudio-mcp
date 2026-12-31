@@ -1,0 +1,25 @@
+{
+  "name": "burnstudio-texgen-mcp",
+  "version": "1.0.0-beta",
+  "private": true,
+  "description": "Local BurnStudio Scene Creator, TexGen, SchemBuild and BBenchGen tools for MCP hosts",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js",
+    "demo": "node examples/demo.js",
+    "demo:build": "node examples/build.js",
+    "demo:scene": "node examples/scene.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@napi-rs/canvas": "1.2.1",
+    "ajv": "8.20.0",
+    "playwright-core": "1.66.1",
+    "pngjs": "7.0.0",
+    "zod": "4.6.7"
+  }
+}
