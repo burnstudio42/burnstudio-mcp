@@ -23,7 +23,7 @@ import { registerBB } from './bbench.js';
 import { registerScene } from './scene.js';
 
 const instructions =
-  'Use BurnStudio TexGen for Minecraft pixel art. Interpret the user request yourself. Call texgen_prepare, design the variants using its schema, then call texgen_render. No external model or API key is needed. Only change persistent settings when the user requests it. Show resulting paths, previews and warnings.';
+  'Use BurnStudio TexGen for Minecraft pixel art. Interpret the user request yourself. Call texgen_prepare, design the variants using its schema, then call texgen_render. For high quality, first use texgen_render with draft:true, review the previews and warnings, then submit the best recipes without draft. No external model or API key is needed. Only change persistent settings when the user requests it. Show resulting paths, previews and warnings.';
 const setupGuide =
   'For “Настрой TexGen”, “базовая настройка” or a request to repeat setup, call texgen_setup. If the user already specified persistent changes, use texgen_configure directly. When setupRequired is true, follow the setup question before continuing the original request.';
 const server = new McpServer(
@@ -203,6 +203,7 @@ tool(
   'texgen_render',
   'Render and save PNGs plus recipe.json. Pass fields from texgen_prepare renderArgs at top level plus variants, one object per design matching variantSchema. Distinct pixels required. No prompt-only rendering.',
   request.extend({
+    draft: z.boolean().optional().describe("Preview without saving or sending to BurnStudio. Review seams on 2x2 block previews, silhouettes, skin alignment or GUI slots before final rendering."),
     variants: z
       .array(z.record(z.string(), z.unknown()))
       .min(1)
@@ -212,10 +213,18 @@ tool(
       )
   }),
   false,
-  ({ variants, ...input }) => {
+  ({ variants, draft, ...input }) => {
     const profile = readProfile();
     if (!profile.setupComplete) return setup(profile, 'texgen_render');
     const params = options(input, profile.settings);
+    if (draft) {
+      const previews = render({ ...params, preview: true }, variants, true);
+      return result({
+        draft: true, tiles: params.kind === 'block' ? 2 : 1,
+        variants: previews.map(({ width, height, warnings }) => ({ width, height, warnings })),
+        next: 'Review against the prompt. Keep good designs and fix issues, then call texgen_render without draft to save.'
+      }, previews.map(img => img.preview));
+    }
     const images = render(params, variants);
     return result(
       saveBatch(params, variants, images),

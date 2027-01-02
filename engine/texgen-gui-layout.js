@@ -67,10 +67,12 @@
     const s=prompt.toLowerCase().replaceAll('ё','е');
     const erase=new Set((Array.isArray(input.clearSlots)?input.clearSlots:[]).map(String));
     const top=bounds(groups.upper);
-    const hasPlate=!/(нижн|снизу|bottom).{0,14}(плашк|табличк|plaque)/.test(s)&&/(плашк|табличк|вывеск|signboard|plaque)/.test(s)&&!/(без|убер\S*|no)\s+(?:\S+\s+)?(?:плаш|таблич|вывес|plaque)/.test(s);
+    const heading=/(?:сверху|вверху|верхн\S*|at the top|top).{0,35}(?:надпис|заголов|назван|title|heading|label)|(?:надпис|заголов|title|heading).{0,40}(?:сверху|вверху|at the top)/i.test(s)
+      && !/(?:без|убери|no)\s+(?:надпис|заголов|title|heading|плашк)/i.test(s);
+    const hasPlate=heading || !/(нижн|снизу|bottom).{0,14}(плашк|табличк|plaque)/.test(s)&&/(плашк|табличк|вывеск|signboard|plaque)/.test(s)&&!/(без|убер\S*|no)\s+(?:\S+\s+)?(?:плаш|таблич|вывес|plaque)/.test(s);
     const plateTitle=hasPlate&&after(prompt,'плашк|таблич|вывес|plaque|signboard');
-    const title=plateTitle||input.title||'';
-    const titleStyle=hasPlate?(/метал|metal|сталь/.test(s)?'metal':'plaque'):input.titleStyle;
+    const title=(heading && after(prompt,'надпис|заголов|назван|title|heading|label'))||plateTitle||input.title||'';
+    const titleStyle=heading && !/деревян|wood/.test(s)?'metal':hasPlate?(/метал|metal|сталь/.test(s)?'metal':'plaque'):input.titleStyle;
     const plate=!!title&&['metal','plaque'].includes(titleStyle);
     if(plate)elements=elements.filter(e=>!(e.type==='label'&&e.text?.trim().toLowerCase()===title.trim().toLowerCase())&&
       !(e.type==='panel'&&e.y<15&&e.w>50&&e.h<=26));
@@ -115,6 +117,10 @@
       }
     }
     if(/(?:не трогай|сохрани|оставь) (?:все )?слоты|keep (?:all )?slots/.test(s))erase.clear();
+    const darkInventory=groups.lower.length===36 &&
+      /(?:нижн|снизу|инвентар|слоты игрока|bottom|lower|inventory).{0,55}(?:черн|black)|(?:черн|black).{0,55}(?:нижн|снизу|инвентар|слоты игрока|bottom|lower|inventory)/.test(s)
+      && !/(?:убер|скрой|удал|без |hide|remove|without ).{0,35}(?:слот|инвентар|slots|inventory)/.test(s);
+    if(darkInventory) for(const key of ['lower','inventory','hotbar','all']) erase.delete(key);
     const removed=new Set();
     if(groups.preview && (erase.has('preview') || elements.some(e=>e.anchor==='preview') ||
         /(?:убер|замен|закрас|скро|удал|без |remove|replace|hide).{0,55}(?:черн.{0,12}(?:квадрат|окн|прямоугольник)|превью|окно игрока|black (?:box|square)|player preview)/.test(s))){
@@ -141,7 +147,7 @@
       const cells=groups[key];
       if(cells.length&&cells.every(c=>removed.has(c)))anchorBounds[key]=bounds(cells);
     }
-    return {removed,plate,title,titleStyle,top,anchorBounds,variant:{...input,elements,
+    return {removed,darkInventory,plate,title,titleStyle,top,anchorBounds,variant:{...input,elements,
       title:plate||titleStyle==='none'?'':title,
       sections:removed.size?false:input.sections}};
   }

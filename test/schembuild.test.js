@@ -162,3 +162,30 @@ test('new city requests use V2 with no dummy variant, explicit legacy input stil
   await assert.rejects(invoke('validate',{...args,plan:{buildings:[{id:'empty',archetype:'custom',xz:[0,12],brief:'tower'}]}}),/local steps/);
   await assert.rejects(invoke('finalize',{...args,plan:{site:{size:5000}}}),/Invalid CityPlanV2/);
 });
+
+test('exact city sketch keeps the plaza, river banks and open lots', async () => {
+  const cells=Array(4096).fill('0');
+  for(let z=0;z<64;z++)for(let x=0;x<64;x++){
+    const d=Math.max(Math.abs(x-32),Math.abs(z-32));
+    if(d<3 || (d>=7 && d<=10)) cells[z*64+x]='5';
+    if(x===8) cells[z*64+x]='1';
+  }
+  const {renderArgs}= (await invoke('prepare',{prompt:'Зимняя площадь',preview:false,variations:1,
+    city:{size:128,exact:true,sketch:cells.join(''),season:'winter',forest:0,relief:0}})).data;
+  assert.equal(renderArgs.city.landscape,1);
+  const [file]=(await invoke('render',renderArgs)).data.files;
+  const {city:spec}=JSON.parse(readFileSync(file.project));
+  assert.equal(spec.exact,true);
+  assert.equal(spec.forest,0);
+  assert.equal(spec.relief,0);
+  const {city}=await import('../src/build-engine.js');
+  const w=city.generate(spec);
+  const id=(x,y,z)=>w.palette[w.get(x,y,z)];
+  assert.equal(w.sites.length,0);
+  assert.equal(id(0,0,0),'gold_block');
+  assert.equal(id(10,0,0),'snow_block');
+  assert.equal(id(21,0,0),'deepslate_bricks');
+  assert.equal(id(-48,-1,0),'water');
+  assert.notEqual(id(-48,-1,-64),'water');
+  assert.equal(w.roads.filter(Boolean).length,cells.filter(x=>x==='5').length*4);
+});

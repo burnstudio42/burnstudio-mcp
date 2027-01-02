@@ -4,7 +4,7 @@
   <h1>BurnStudio MCP</h1>
   <p>Create Minecraft Java Edition assets from your AI assistant</p>
   <p>
-    <img alt="1.0.0-beta" src="https://img.shields.io/badge/MCP-1.0.0--beta-e95121">
+    <img alt="1.0.1-beta" src="https://img.shields.io/badge/MCP-1.0.1--beta-e95121">
     <img alt="Node.js 22+" src="https://img.shields.io/badge/Node.js-22%2B-43853d">
     <a href="LICENSE"><img alt="GPL v3" src="https://img.shields.io/badge/license-GPLv3-30323b"></a>
   </p>
@@ -56,6 +56,8 @@ args = ["C:/Tools/burnstudio-mcp/src/server.js"]
 Restart the client and ask it to call `texgen_settings`. One stdio server provides all four modules. Set output folders on first use. Only connect trusted clients that may read and write local files.
 
 Scene rendering needs Chrome or Chromium (`BURNSTUDIO_CHROME`). H.264 video needs FFmpeg with libx264. Install ffprobe for tests.
+
+Use `draft: true` with `texgen_render` to review textures before saving. Blocks preview as a 2×2 grid. For a 64×64 SchemBuild sketch, set `city.exact: true` to follow the drawing. Adjust `city.forest` and `city.relief` from 0 to 2.
 
 <a id="editors"></a>
 ## Four tools in action

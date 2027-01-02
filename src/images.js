@@ -20,14 +20,14 @@ export function encode({ data, width, height }) {
 }
 
 // Preserve exact pixel boundaries in the chat. The file always uses the native resolution.
-export function preview(image) {
+export function preview(image, tiles = 1) {
   const { data, width, height } = image;
   const scale = Math.max(1, Math.floor(256 / Math.max(width, height)));
-  if (scale === 1) return encode(image);
-  const out = new PNG({ width: width * scale, height: height * scale });
+  if (scale === 1 && tiles === 1) return encode(image);
+  const out = new PNG({ width: width * scale * tiles, height: height * scale * tiles });
   for (let y = 0; y < out.height; y++) {
     for (let x = 0; x < out.width; x++) {
-      const i = (Math.floor(y / scale) * width + Math.floor(x / scale)) * 4;
+      const i = ((Math.floor(y / scale) % height) * width + (Math.floor(x / scale) % width)) * 4;
       out.data.set(data.subarray(i, i + 4), (y * out.width + x) * 4);
     }
   }

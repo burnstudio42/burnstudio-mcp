@@ -4,7 +4,7 @@
   <h1>BurnStudio MCP</h1>
   <p>Создавайте ресурсы для Minecraft Java Edition через ИИ-ассистента</p>
   <p>
-    <img alt="1.0.0-beta" src="https://img.shields.io/badge/MCP-1.0.0--beta-e95121">
+    <img alt="1.0.1-beta" src="https://img.shields.io/badge/MCP-1.0.1--beta-e95121">
     <img alt="Node.js 22+" src="https://img.shields.io/badge/Node.js-22%2B-43853d">
     <a href="LICENSE"><img alt="GPL v3" src="https://img.shields.io/badge/license-GPLv3-30323b"></a>
   </p>
@@ -56,6 +56,8 @@ args = ["C:/Tools/burnstudio-mcp/src/server.js"]
 Перезапустите клиент и попросите его вызвать `texgen_settings`. Все четыре модуля работают через один сервер stdio. При первом запуске выберите папки сохранения. Подключайте только клиентов, которым доверяете чтение и запись локальных файлов.
 
 Для рендера сцен нужен Chrome или Chromium (`BURNSTUDIO_CHROME`), для видео H.264 нужен FFmpeg с libx264. Для тестов установите ffprobe.
+
+Для проверки текстур до сохранения передайте `draft: true` в `texgen_render`. Блоки показываются сеткой 2×2. В SchemBuild для точного следования эскизу 64×64 задайте `city.exact: true`. Параметры `city.forest` и `city.relief` принимают значения от 0 до 2.
 
 <a id="editors"></a>
 ## Четыре модуля в работе

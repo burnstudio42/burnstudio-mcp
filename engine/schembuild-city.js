@@ -211,6 +211,11 @@
       patches,
       river: input.river ?? !/без (воды|реки)|no river/i.test(prompt),
       walls: input.walls ?? (layout !== 'village' && theme !== 'modern'),
+      ...(input.landscape === 1 ? {
+        landscape: 1, exact: input.exact === true,
+        relief: Number.isFinite(input.relief) ? clamp(input.relief, 0, 2) : 1,
+        forest: Number.isFinite(input.forest) ? clamp(input.forest, 0, 2) : 1
+      } : {}),
       density: clamp(Number(input.density) || 1, 0.25, 1.5),
       stage: ['terrain', 'district', 'structure', 'connect', 'detail'].includes(input.stage) ? input.stage : 'detail'
     };
@@ -345,6 +350,18 @@
     };
     progress('terrain');
     const special = new Set(p.sketch);
+    // Distance inside the painted ridge, in blocks. Two passes keep this linear on large maps.
+    const inset = p.landscape && special.has('7') ? new Uint16Array(N*N) : null;
+    if(inset) {
+      for(let j=1;j<N-1;j++) for(let i=1;i<N-1;i++){
+        const k=j*N+i;
+        if(paint(i-r,j-r)===7) inset[k]=1+min(inset[k-1],inset[k-N]);
+      }
+      for(let j=N-2;j>0;j--) for(let i=N-2;i>0;i--){
+        const k=j*N+i;
+        inset[k]=min(inset[k],1+min(inset[k+1],inset[k+N]));
+      }
+    }
     for (let z = -r; z < N - r; z++)
       for (let x = -r; x < N - r; x++) {
         const k = cell(x, z),
@@ -352,13 +369,15 @@
           b = paint(x, z);
         const wave =
           sin(x * 0.073 + p.seed) * cos(z * 0.057) + sin((z + x) * 0.093) * 0.51 + sin(z * 0.23 + x * 0.16) * 0.16;
-        const water = b === 1 || (!b && p.river && !special.has('1') && abs(d - outer - wave * 2) < 5);
+        const bank = p.landscape && (x===-r || z===-r || x===N-r-1 || z===N-r-1);
+        const water = !bank && (b === 1 || (!p.exact && !b && p.river && !special.has('1') && abs(d - outer - wave * 2) < 5));
         const hill =
           b === 7
-            ? 10 + wave * 3
+            ? (inset ? min(1,inset[k]/12) : 1)*(10 + wave * 3)
             : clamp((d - outer - 6) * 0.31, 0, 9) * (1.2 + wave * 0.54) + clamp((d - 24) * 0.04, 0, 2) * wave;
-        const y = (ground[k] = water ? -4 : b && b !== 7 ? 0 : max(-1, round(hill)));
+        const y = (ground[k] = water ? -4 : b && b !== 7 ? 0 : max(-1, round((p.exact && !b ? 0 : hill) * (p.relief ?? 1))));
         mask[k] = water ? 1 : b === 2 || b === 7 ? 2 : b === 3 || b === 5 ? 3 : 0;
+        if (opts.preview) continue;
         for (let j = min(-4, y - 3); j <= y; j++) {
           // Hollows in high ridges, with a solid cap under the surface.
           if (y > 6 && j > 0 && j < y - 2 && sin(x * 0.16) + cos(z * 0.15) + sin(j * 0.37 + p.seed) > 1.65) continue;
@@ -375,6 +394,43 @@
         : autumn
           ? ['orange_wool', 'red_terracotta', 'yellow_wool', 'yellow_terracotta'][floor(rnd(x, z, 4) * 4)]
           : 'oak_leaves';
+      if (p.landscape) {
+        if (!p.forest) return;
+        const log = pine ? 'spruce_log' : 'dark_oak_log';
+        const place = (u, j, v, id) => {
+          const X = x + u, Z = z + v, k = cell(X, Z);
+          if (!inside(X, y+j, Z) || roads[k] || mask[k] === 1 || (mask[k] === 4 && mask[cell(x,z)] !== 4)) return;
+          if (!get(X,y+j,Z)) set(X,y+j,Z,id);
+        };
+        // Build the woody skeleton first so leaf clusters cannot interrupt a branch.
+        const top = pine ? h+2 : h;
+        for (let j=1; j<=top; j++) place(0,j,0,log);
+        if (pine) {
+          for (let j=3; j<=top+1; j++) {
+            const width = (top+1-j) * 0.32 + (j%2 ? 0.85 : 0.15);
+            for (let u=-4; u<=4; u++) for (let v=-4; v<=4; v++)
+              if (hypot(u,v) <= width + rnd(x+u,z+v,j)*0.55)
+                place(u,j,v,snow && (j>top || hypot(u,v)>width-0.25) ? 'snow_block' : leaf);
+          }
+          return;
+        }
+        const crowns = [[0,h,0]];
+        for (const dir of [-1,1]) {
+          const side = rnd(x,z,dir+33) < 0.5 ? -1 : 1;
+          const j = h-2-floor(rnd(x,z,dir+73)*2);
+          for (const [u,k,v] of [[dir,j,0],[dir,j+1,0],[2*dir,j+1,0],[2*dir,j+1,side]])
+            place(u,k,v,log);
+          crowns.push([2*dir,j+2,side]);
+        }
+        for (const [cx,cy,cz] of crowns)
+          for (let u=-2;u<=2;u++) for(let v=-2;v<=2;v++) for(let j=-1;j<=2;j++) {
+            const noise = rnd(x+cx+u,z+cz+v,cy+j);
+            if (u*u+v*v+1.5*j*j > 4+noise*3) continue;
+            const accent = autumn ? 'yellow_terracotta' : p.theme==='sakura' ? 'flowering_azalea_leaves' : 'azalea_leaves';
+            place(cx+u,cy+j,cz+v,noise<0.24 ? accent : leaf);
+          }
+        return;
+      }
       box(x, y + 1, z, x, y + h, z, 'spruce_log');
       for (let j = -3; j <= 3; j++)
         for (let u = -3; u <= 3; u++)
@@ -405,7 +461,7 @@
         for (let j = z - a - 1; j <= z + a + 1; j++) {
           const m = mask[cell(i, j)];
           if (
-            m === 4 ||
+            m === 4 || (p.exact && m === 1) ||
             (!explicit && (m || street(i, j) || hypot(i, j) < 17 || (p.walls && abs(hypot(i, j) - outer + 9) < 3)))
           )
             return false;
@@ -419,7 +475,7 @@
     for (const q of p.lots)
       if (!reserve(q.kind, q.x, q.z, q.theme, q.blocks, true))
         warnings.push('Overlap or boundary: ' + q.kind + ' ' + q.x + ',' + q.z);
-    if (!special.has('5') && !special.has('6') && !p.lots.some((q) => q.kind !== 'custom')) {
+    if (!p.exact && !special.has('5') && !special.has('6') && !p.lots.some((q) => q.kind !== 'custom')) {
       reserve(p.layout === 'castle' ? 'castle' : 'fountain', 0, 0, p.theme, null, true);
       if (r >= 75 && !['castle', 'village'].includes(p.layout))
         reserve(
@@ -436,7 +492,7 @@
       }
     }
     // A standalone keep gets linked wings, an inner court and a gatehouse.
-    if (p.layout === 'castle' && !p.lots.length && !p.sketch) {
+    if (!p.exact && p.layout === 'castle' && !p.lots.length && !p.sketch) {
       const wing = min(45, round(r * 0.5));
       for (const u of [-1, 1]) {
         reserve('hall', u * wing, 0, p.theme);
@@ -449,7 +505,7 @@
       const seen = new Set();
       for (let i = 0; i < 4096; i++) {
         const v = p.sketch[i];
-        if (!'456'.includes(v) || seen.has(i)) continue;
+        if (!(p.landscape ? '46' : '456').includes(v) || seen.has(i)) continue;
         let sx = 0,
           sz = 0;
         const q = [i];
@@ -469,7 +525,7 @@
         if (!reserve(kind, x, z, p.theme, null, true)) warnings.push('Sketch overlap: ' + x + ',' + z);
       }
     }
-    if (!special.has('4') && p.layout !== 'castle') {
+    if (!p.exact && !special.has('4') && p.layout !== 'castle') {
       const spacing = round(21 / Math.sqrt(p.density));
       for (let z = 10; z < r - 6; z += spacing)
         for (let x = 10; x < r - 6; x += spacing)
@@ -487,6 +543,7 @@
               );
             }
     }
+    if (opts.preview) return { sites, warnings, ground, mask, N, outer };
     progress('district');
 
     function tower(x, z, R, H, t) {
@@ -586,11 +643,34 @@
         set(x + 1, y, z - 1, 'crafting_table');
         set(x, y + 3, z, 'glowstone');
       }
+      if (p.landscape) {
+        // Recess windows between projecting piers and floor bands.
+        for (const side of [-1,1]) {
+          const face = z + side*(b+1);
+          for (const i of [-a,a]) box(x+i,1,face,x+i,H,face,trim);
+          for (let floorY=5;floorY<=H;floorY+=5) {
+            box(x-a,floorY,face,x+a,floorY,face,edge);
+            if (t !== 'modern') for (const i of [-3,3]) {
+              box(x+i-1,floorY-4,face,x+i+1,floorY-4,face,trim);
+              if (!snow && rnd(x+i,face,floorY)<0.55)
+                set(x+i,floorY-3,face,'flowering_azalea_leaves');
+            }
+          }
+        }
+      }
       if (t === 'modern') {
         box(x - a, H, z - b, x + a, H, z + b, wall);
         return;
       }
+      const hip = p.landscape && rnd(x,z,87)<0.45;
       for (let h = 0; h <= a + 1; h++) {
+        if (hip) {
+          const w = a+1-h, depth = max(0,b+1-h);
+          for(let i=-w;i<=w;i++) for(let j=-depth;j<=depth;j++)
+            if(abs(i)===w || abs(j)===depth)
+              set(x+i,H+1+h,z+j,abs(i)===w && abs(j)===depth ? edge : roof);
+          continue;
+        }
         const w = a + 1 - h;
         for (const u of [-1, 1]) {
           for (let j = -b - 1; j <= b + 1; j++)
@@ -714,7 +794,7 @@
     const hub = sites.find((s) => s.kind === 'fountain') || sites[0];
     const init = hub ? [hub.x, hub.z + hub.a + 1] : [0, 0];
     const spawn = [init[0], 1, init[1]];
-    if (level >= 3) {
+    if (level >= 3 && !p.exact) {
       const dist = new Float64Array(N * N).fill(Infinity),
         prev = new Int32Array(N * N).fill(-1);
       const buckets = [[cell(...init)]];
@@ -752,6 +832,8 @@
           k = prev[k];
         }
       }
+    }
+    if (level >= 3) {
       for (let z = -r; z < N - r; z++)
         for (let x = -r; x < N - r; x++) {
           const k = cell(x, z),
@@ -775,9 +857,15 @@
             }
             if (water && ((x % 5 === 0 && abs(z) === 2) || (z % 5 === 0 && abs(x) === 2)))
               box(x, -4, z, x, -1, z, 'spruce_log');
+            if (p.landscape && paint(x,z) === 5) {
+              const rim = x===-r || z===-r || x===N-r-1 || z===N-r-1 ||
+                paint(x-1,z)!==5 || paint(x+1,z)!==5 || paint(x,z-1)!==5 || paint(x,z+1)!==5;
+              mat = rim ? 'deepslate_bricks' : x%8===0 && z%8===0 ? 'gold_block'
+                : (x+z)%8===0 || (x-z)%8===0 ? 'calcite' : 'polished_andesite';
+            }
             set(x, 0, z, mat);
             ground[k] = 0;
-          } else if (p.walls && abs(d - outer + 9) < 1.1 && !street(x, z) && mask[k] !== 1) {
+          } else if (!p.exact && p.walls && abs(d - outer + 9) < 1.1 && !street(x, z) && mask[k] !== 1) {
             const h = 4 + (round(Math.atan2(z, x) * (outer - 9)) % 3 === 0 ? 1 : 0);
             box(x, ground[k], z, x, h, z, stone(x, z));
             set(x, h, z, 'deepslate_bricks');
@@ -809,7 +897,7 @@
             }
           }
       }
-      if (p.walls && outer > 50 && !special.has('3')) {
+      if (!p.exact && p.walls && outer > 50 && !special.has('3')) {
         for (let f = 0; f < 4; f++) {
           const dx = [0, 1, 0, -1][f],
             dz = [1, 0, -1, 0][f];
@@ -844,7 +932,7 @@
           }
         return true;
       };
-      for (let i = 8; i < r - 4; i += 12)
+      if (!p.exact) for (let i = 8; i < r - 4; i += 12)
         for (const u of [-1, 1])
           for (const v of [-1, 1])
             for (const [x, z] of [
@@ -857,14 +945,16 @@
                 lamp(x, 0, z);
               }
             }
-      for (let z = 4 - r; z < r - 4; z += 5)
-        for (let x = 4 - r; x < r - 4; x += 5) {
+      const step = p.forest > 1.5 ? 4 : 5;
+      for (let z = 4 - r; z < r - 4; z += step)
+        for (let x = 4 - r; x < r - 4; x += step) {
           const X = x + floor(rnd(x, z) * 3),
             Z = z + floor(rnd(x, z, 12) * 3),
             k = cell(X, Z);
-          if (rnd(X, Z) < (mask[k] === 2 ? 0.99 : hypot(X, Z) > outer ? 0.72 : 0.32) && safe(X, Z, 2))
+          if (p.exact && paint(X,Z)!==2) continue;
+          if (rnd(X, Z) < (p.forest ?? 1) * (mask[k] === 2 ? 0.99 : hypot(X, Z) > outer ? 0.72 : 0.32) && safe(X, Z, 2))
             tree(X, ground[k], Z, rnd(X, Z, 3) < 0.32);
-          else if (safe(X, Z, 1) && rnd(X, Z, 9) < 0.6) set(X, ground[k] + 1, Z, 'azalea_leaves');
+          else if (p.forest !== 0 && safe(X, Z, 1) && rnd(X, Z, 9) < 0.6) set(X, ground[k] + 1, Z, 'azalea_leaves');
         }
     }
     // Clear only generated obstructions along the designated approach. User edits win last.
@@ -880,6 +970,16 @@
     for (const [x, y, z, id, rot, half] of p.edits) {
       if (![x, y, z].every(Number.isInteger) || !inside(x, y, z)) throw Error('Edit outside city');
       set(x, y, z, id, rot, half);
+    }
+    if (p.exact) {
+      let best = Infinity;
+      for(let z=-r;z<N-r;z++) for(let x=-r;x<N-r;x++){
+        const k=cell(x,z), score=x*x+z*z+(roads[k]?0:N*N);
+        if(score>=best || mask[k]===1 || mask[k]===4 || !get(x,0,z) || get(x,1,z) || get(x,2,z)) continue;
+        best=score;
+        spawn[0]=x;
+        spawn[2]=z;
+      }
     }
     W.sites = sites;
     W.spawn = spawn;

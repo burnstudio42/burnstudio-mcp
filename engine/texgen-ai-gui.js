@@ -1181,7 +1181,50 @@ Example JSON for a free layout (replace all content with the user's intent):
     if (decoration === 'lanterns') drawLanternsOnEaves(output, ox, oy, w, topExt, sideExt, outline, highlight, accent);
     compositeCustomArt(output, variant.art, ox, oy, info, warnings);
     warnings.push(...widgets.paint(output,variant,template,colors,info,ox,oy,prompt,plan));
-    if(plan.plate)widgets.painter(output,colors).plaque(plan.title, plan.titleStyle, oy);
+    const pen = widgets.painter(output, colors);
+    const {upper,lower} = source.groups;
+    const split = lower.length ? Math.min(...lower.map(c=>c.y))-7 : h;
+    if (plan.darkInventory) {
+      // Rebuild each bevel from detected vanilla geometry after opaque model layers.
+      pen.rect(ox+2,oy+split,w-4,h-split-2,[19,19,24]);
+      for (const cell of lower) {
+        const x=ox+cell.x,y=oy+cell.y,n=cell.size;
+        pen.rect(x,y,n,n,[69,66,59]);
+        pen.rect(x,y,n-1,n-1,[3,3,6]);
+        pen.rect(x+1,y+1,n-2,n-2,[10,10,14]);
+      }
+    }
+    if (plan.plate) pen.plaque(plan.title, plan.titleStyle, oy);
+    if (upper.length && /цепоч|chain\b/i.test(prompt) && /золот|gold/i.test(prompt) && !/без цепоч|no chain/i.test(prompt)) {
+      const gems = [];
+      for(const [re,c] of [[/алмаз|diamond/i,[44,216,240]],[/изумруд|emerald/i,[24,191,106]],
+          [/незерит|netherite/i,[98,78,99]],[/золот|gold/i,[245,173,39]]]) if(re.test(prompt))gems.push(c);
+      const gold=[219,151,35],shade=[105,61,17],shine=[255,228,133];
+      const y1=Math.min(...upper.map(c=>c.y))-6, y2=Math.max(...upper.map(c=>c.y+c.size))+3;
+      const link=(x,y,i,vertical)=>{
+        x+=ox;y+=oy;
+        const put=(u,v,c)=>pen.dot(x+(vertical?v:u),y+(vertical?u:v),c);
+        put(0,-1,i%4?shine:shade);put(0,0,i%4===2?shade:gold);put(0,1,shade);
+      };
+      const gem=(x,y,i)=>{
+        const c=gems[i%gems.length];
+        for(let u=-2;u<=2;u++)for(let v=-2;v<=2;v++){
+          const d=Math.abs(u)+Math.abs(v);
+          if(d<=3)pen.dot(ox+x+u,oy+y+v,d===3?[39,25,26]:u===-1&&v===-1?[247,255,255]:
+            v===2||u===2?c.map(k=>k>>1):c);
+        }
+      };
+      if(y1>=3 && y2<split && Math.min(...upper.map(c=>c.x))>=6){
+        for(const y of [y1,y2]){
+          for(let x=3;x<w-3;x++) link(x,y,x,false);
+          for(let x=16;x<w-6;x+=24)gem(x,y,(x-16)/24+(y===y1?0:1));
+        }
+        for(const x of [3,w-4]){
+          for(let y=y1;y<=y2;y++)link(x,y,y,true);
+          for(let y=y1+9;y<y2-3;y+=16)gem(x,y,(y-y1-9)/16+(x===3?0:1));
+        }
+      }
+    }
     return output;
   }
 

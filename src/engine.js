@@ -116,7 +116,7 @@ export function prepare(params, { guiSketch, showTemplate, pictures = [] } = {})
       'Call texgen_render. Use renderArgs as top-level arguments and add variants, an array of exactly ' +
       params.variations +
       ' distinct designs matching variantSchema. Preserve the subject, materials and colors. ' +
-      'Ignore the message field in examples. Inspect the results and report paths and any warnings.',
+      'Ignore the message field in examples. For quality review, first pass draft:true, inspect the previews and correct any flaws before saving without draft. Inspect the results and report paths and any warnings.',
     guiInfo,
     renderArgs: params,
     variantSchema: schemas[params.skinMode === 'shade' ? 'shade' : kind].properties.variants.items,
@@ -141,7 +141,7 @@ function checkGrid(recipe) {
   }
 }
 
-function renderOne(params, variant, guiData, source) {
+function renderOne(params, variant, guiData, source, draft) {
   const { kind, prompt, resolution, finish, model, preview: show } = params;
   const validate = validators[params.skinMode === 'shade' ? 'shade' : kind];
   if (kind === 'skin' && params.skinMode !== 'shade' && variant.art === undefined)
@@ -177,14 +177,14 @@ function renderOne(params, variant, guiData, source) {
     throw Error('Block textures require an opaque base color.');
   return {
     png: encode(image),
-    preview: show ? preview(image) : null,
+    preview: show ? preview(image, draft && kind === 'block' ? 2 : 1) : null,
     width: image.width,
     height: image.height,
     warnings
   };
 }
 
-export function render(params, variants) {
+export function render(params, variants, draft = false) {
   if (variants.length !== params.variations) {
     throw Error(
       'Expected ' +
@@ -199,7 +199,7 @@ export function render(params, variants) {
   const rendered = [];
   for (const [i, variant] of variants.entries()) {
     try {
-      const current = renderOne(params, variant, guiData, source);
+      const current = renderOne(params, variant, guiData, source, draft);
       const duplicate = rendered.findIndex((other) => other.png.equals(current.png));
       if (duplicate !== -1) throw Error('Same pixels as variant ' + (duplicate + 1) + '. Change the design.');
       rendered.push(current);

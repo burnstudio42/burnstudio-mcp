@@ -136,7 +136,9 @@ WebGL-рендерер BurnStudio выполняется в фоновом Chrom
 - **`burnstudio-city-v2` (`CityPlanV2`)** — основной структурированный формат (`plan` в `schembuild_prepare`, `schembuild_plan`, `schembuild_terrain`, `schembuild_district`, `schembuild_structure`, `schembuild_connect`, `schembuild_detail`, `schembuild_validate`, `schembuild_preview`, `schembuild_finalize`, `schembuild_render`). Разделы: `meta`, `site`, `rules` (`strict`, `autoFill`, `forbid`, `preserve`), `spawn`, `landmarks`, `sightlines`, `terrain`, `hydrology`, `districts`, `parcels`, `routes`, `buildings`, `decoration`, `locks`, `patches`, `edits`. Вложенный JSON внутри строки `steps` не требуется. Ответ возвращает `issues`, `fluidAudit`, `unknownMaterials` и `spawnMeta` с `/tp`.
 - **`burnstudio-city-v1`** — совместимый путь воспроизведения старых проектов `.build.json` (`city` и `variants: [{name, steps: ["city"]}]`). Для старых проектов также исправлены цвета отображения через общий `SchemCityMaterials` (без изменения блоков и SHA-256).
 
-Общие модули движка синхронизируются из `BurnStudio/ui/scripts/` командой `node tools/sync-engine.mjs` (проверка `--check`). Превью `city-preview.js` использует общую таблицу материалов `SchemCityMaterials` и полупрозрачную воду. `MCP/engine/schembuild-palette.js` сохраняет адаптер `fromRGB` для работы без браузера. Для больших объёмов используйте `schem3`.
+Для работы по эскизу передайте в `schembuild_prepare` поле `city` с параметрами `landscape: 1`, `exact: true` и `sketch`. Эскиз задаётся строкой из 4096 цифр, по 64 клетки в строке слева направо, сверху вниз. 0 — пустая территория, 1 — вода, 2 — деревья, 3 — дорога, 4 — дом, 5 — площадь, 6 — замок, 7 — холм. Плотность леса `forest` и высота рельефа `relief` регулируются от 0 до 2. Для новых карт с полем `city` улучшенный ландшафт включён по умолчанию. При открытии старых проектов сохраняется прежний режим.
+
+Превью `city-preview.js` использует общую таблицу материалов `SchemCityMaterials` и полупрозрачную воду. `MCP/engine/schembuild-palette.js` сохраняет адаптер `fromRGB` для работы без браузера. Для больших объёмов используйте `schem3`.
 
 ## Базовая настройка TexGen
 
@@ -220,3 +222,8 @@ npm.cmd run demo:build
 - При подтверждённой доставке ответ содержит `connect.batchId`. В пределах того же процесса и сеанса можно вызвать `burnstudio_publish_reply` с `batchId` и `text` (до 8000 символов).
 - Для запроса контекста вызовите `burnstudio_get_context`. Пользователь подтверждает доступ к метаданным текущего редактора. Необязательный параметр `include` принимает одно значение из `snapshot`, `selection`, `attachments`. Дополнительные данные требуют отдельного согласия.
 - Встроенный чат передаёт UUID `connectRequestId` в prepare, render и export. При работе с внешним клиентом оставьте это поле пустым. Путь к файлу подключения можно переопределить через `BURNSTUDIO_CONNECT_FILE`.
+
+
+## Проверка черновика TexGen
+
+Вызовите `texgen_render` с `draft: true` и обычными параметрами рецепта. Сервер вернёт превью и предупреждения без записи файлов и отправки в BurnStudio. Для блоков проверьте стыки в сетке 2×2. После проверки передайте выбранные рецепты без `draft`, чтобы сохранить PNG.

@@ -49,10 +49,17 @@ const source = z
   .string()
   .max(1200)
   .refine((s) => isAbsolute(s) && /\.build\.json$/i.test(s), 'Use the absolute path to a .build.json project.');
+// Preserve legacy terrain when reopening a saved project without landscape settings.
+function cityDefaults(previous, input) {
+  return previous && !input?.exact && input?.forest == null && input?.relief == null
+    ? previous : { landscape: 1, ...previous };
+}
+const cityInstructions = city.instructions +
+  ' For a hand-drawn map use city.landscape=1 and city.exact=true. sketch is 4096 digits in row-major order (64x64): 0 empty, 1 water, 2 trees, 3 road, 4 house, 5 plaza, 6 castle, 7 hill. forest and relief range from 0 to 2 (default 1). Exact mode suppresses automatic infill.';
 const cityInput = z
   .record(z.string(), z.unknown())
   .describe(
-    'City plan v1 fields (size, layout, seed, theme, season, walls, river, density, lots, sketch, patches, edits).'
+    'City plan v1 fields (size, layout, seed, theme, season, walls, river, density, lots, sketch, patches, edits). For precise sketches use city.exact=true. forest and relief range from 0 to 2.'
   );
 const cityPlanV2Input = z
   .record(z.string(), z.unknown())
@@ -388,7 +395,7 @@ export function registerSchemBuild(server, tool, result) {
         }
         const spec = city.plan(args.prompt, {
           scale: args.scale,
-          ...prior?.city,
+          ...cityDefaults(prior?.city, args.city),
           ...args.city,
           ...(args.seed != null && { seed: args.seed }),
           stage: ['terrain', 'district', 'structure', 'connect'].includes(stage) ? stage : 'detail'
@@ -399,7 +406,7 @@ export function registerSchemBuild(server, tool, result) {
           return result({ files }, pictures);
         }
         return result(
-          { city: { ...spec, stage: 'detail' }, ...design.summary, instructions: city.instructions },
+          { city: { ...spec, stage: 'detail' }, ...design.summary, instructions: cityInstructions },
           args.preview === false || stage === 'validate' ? [] : [cityPreview(design.world)]
         );
       }
@@ -437,7 +444,7 @@ export function registerSchemBuild(server, tool, result) {
             if (sourceProject.city.sketch) opts.sketch = sourceProject.city.sketch;
           }
           const spec = city.plan(params.prompt, {
-            ...sourceProject?.city,
+            ...cityDefaults(sourceProject?.city, opts),
             ...opts,
             seed: changes.seed ?? (params.city?.seed ?? sourceProject?.city?.seed ?? params.seed) + i
           });
@@ -483,7 +490,7 @@ export function registerSchemBuild(server, tool, result) {
       ) {
         const spec = city.plan(args.prompt, {
           scale: args.scale,
-          ...base?.city,
+          ...cityDefaults(base?.city, args.city),
           ...args.city,
           ...(args.seed != null && { seed: args.seed })
         });
@@ -491,7 +498,7 @@ export function registerSchemBuild(server, tool, result) {
         return result({
           action:
             'Use schembuild_render with renderArgs, city options, and variants:[{name:"SMP",steps:["city"]}]. Keep source for edits. Optional schembuild_preview and schembuild_validate first.',
-          instructions: city.instructions,
+          instructions: cityInstructions,
           renderArgs: { ...params, city: base ? args.city || {} : spec },
           current: {
             ...fields,

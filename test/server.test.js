@@ -244,3 +244,27 @@ test('painted barrel overrides misplaced profile actions and preserves inventory
   for(let x=70;x<169;x+=18)assert.deepEqual(pixel(x,62),[...control.data.subarray((62*176+x)*4,(62*176+x)*4+3)]);
   assert.deepEqual(pixel(20,25),pixel(47,45));
 });
+
+test('draft shows seamless block repeats without a batch or Connect delivery', async () => {
+  const outputDir = join(root, 'draft-only');
+  const {data,images} = await invoke('render', {kind:'block', prompt:'Кристалл', outputDir,
+    resolution:16, variations:1, variants:crystals.slice(0,1), draft:true, preview:false});
+  assert.equal(data.connect, undefined);
+  assert.equal(existsSync(outputDir), false);
+  assert.equal(data.variants[0].width,16);
+  const png = PNG.sync.read(Buffer.from(images[0].data,'base64'));
+  assert.equal(png.width,512);
+  assert.equal(png.height,512);
+  const half = png.data.length / 2;
+  assert.ok(png.data.subarray(0,half).equals(png.data.subarray(half)));
+  for (let i=0;i<half;i+=2048)
+    assert.ok(png.data.subarray(i,i+1024).equals(png.data.subarray(i+1024,i+2048)));
+});
+
+test('black inventory keeps recessed slots under a gold chain header', async () => {
+  const {images} = await invoke('render',{kind:'gui',layout:'barrel', variations:1,
+    prompt:'Сверху надпись «Shop», золотая цепочка, черный инвентарь снизу',variants:[gui],draft:true});
+  const png = PNG.sync.read(Buffer.from(images[0].data,'base64'));
+  assert.ok(png.data.includes(Buffer.from([10,10,14,255])));
+  assert.ok(png.data.includes(Buffer.from([219,151,35,255])));
+});
