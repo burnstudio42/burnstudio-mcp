@@ -1,6 +1,6 @@
 {
   "name": "burnstudio-texgen-mcp",
-  "version": "1.0.1-beta",
+  "version": "1.0.0-beta",
   "private": true,
   "description": "Local BurnStudio Scene Creator, TexGen, SchemBuild and BBenchGen tools for MCP hosts",
   "type": "module",

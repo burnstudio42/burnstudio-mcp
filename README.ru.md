@@ -4,7 +4,7 @@
   <h1>BurnStudio MCP</h1>
   <p>Создавайте ресурсы для Minecraft Java Edition через ИИ-ассистента</p>
   <p>
-    <img alt="1.0.1-beta" src="https://img.shields.io/badge/MCP-1.0.1--beta-e95121">
+    <img alt="1.0.0-beta" src="https://img.shields.io/badge/MCP-1.0.0--beta-e95121">
     <img alt="Node.js 22+" src="https://img.shields.io/badge/Node.js-22%2B-43853d">
     <a href="LICENSE"><img alt="GPL v3" src="https://img.shields.io/badge/license-GPLv3-30323b"></a>
   </p>
